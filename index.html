@@ -1121,8 +1121,21 @@ export function ensureAnonymousAuth() {
  */
 export async function uploadFile(path, file) {
   const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file);
-  return getDownloadURL(storageRef);
+  try {
+    await uploadBytes(storageRef, file);
+    return await getDownloadURL(storageRef);
+  } catch (err) {
+    // 2026/2/3 起 Firebase 規定：用 Cloud Storage（存照片、檔案的地方）一定要是 Blaze 付費方案，
+    // 專案被降級成免費的 Spark 方案之後，所有儲存空間都會讀寫失敗（402/403）。
+    // 把這個常見狀況翻成看得懂的話，不要只丟一串英文代碼。
+    const text = `${err?.code || ""} ${err?.message || ""}`;
+    if (/402|403|quota|unauthorized|Blaze|billing/i.test(text)) {
+      const friendly = new Error("照片／檔案的儲存空間目前不能用。很可能是 Firebase 專案被降級成免費的 Spark 方案了，需要在 Firebase Console 升級回 Blaze 方案才能上傳和顯示照片。");
+      friendly.code = err?.code;
+      throw friendly;
+    }
+    throw err;
+  }
 }
 // firestore-service.js
 // 把所有 Firestore 讀寫包成有意義的函式名稱，view 檔案不要直接 import firestore SDK，
@@ -3574,6 +3587,31 @@ export function mountBookingsView(container, ctx) {
           const h = hotels.find((x) => x.id === card.dataset.hotelId);
           requireBookingsPin(() => openEditHotel(h));
         });
+      });
+
+      // 封面照片如果載入失敗（檔案被刪、網址失效、儲存空間打不開⋯），不要留一大塊空白，
+      // 改回預設樣式，並附一個連結可以直接打開原始網址，看瀏覽器顯示的真正原因
+      hotels.forEach((h) => {
+        if (!h.coverPhotoUrl) return;
+        const probe = new Image();
+        probe.onerror = () => {
+          const photoEl = hotelsListEl.querySelector(`.hotel-card[data-hotel-id="${h.id}"] .hotel-photo`);
+          if (!photoEl) return;
+          photoEl.style.backgroundImage = "";
+          photoEl.style.flexDirection = "column";
+          photoEl.style.gap = "8px";
+          const icon = document.createElement("i");
+          icon.className = "fa-solid fa-triangle-exclamation";
+          const link = document.createElement("a");
+          link.href = h.coverPhotoUrl;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "照片讀取失敗，點此看原因";
+          link.style.cssText = "color:var(--white); font-size:12px; text-decoration:underline;";
+          link.addEventListener("click", (e) => e.stopPropagation());
+          photoEl.prepend(icon, link);
+        };
+        probe.src = h.coverPhotoUrl;
       });
     })
   );
