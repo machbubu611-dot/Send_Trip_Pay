@@ -242,6 +242,14 @@ button, input, textarea {
 .sheet input[type="file"]{ font-size: 13px; width: 100%; overflow: hidden; }
 .sheet input[type="date"], .sheet input[type="time"]{ -webkit-appearance: none; appearance: none; min-height: 44px; }
 .sheet .btn-row, .sheet .time-row, .sheet .loc-input-row{ min-width: 0; }
+/* 燈箱底部按鈕列固定：不用捲到最下面就能按儲存/取消 */
+.sheet > .btn-row:last-child{
+  position: sticky; bottom: -28px; z-index: 5;
+  margin: 0 -22px -28px; padding: 12px 22px calc(18px + env(safe-area-inset-bottom));
+  background: var(--cream);
+  box-shadow: 0 -8px 12px -8px rgba(74,68,56,0.18);
+}
+.sheet{ overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .sheet .btn-row > *, .sheet .time-row > *, .sheet .loc-input-row > *{ min-width: 0; }
 .sheet .auto-chip{ max-width: 100%; min-width: 0; }
 .sheet .auto-chip > *{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
